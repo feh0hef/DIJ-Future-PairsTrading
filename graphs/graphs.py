@@ -186,3 +186,4 @@ if __name__ == '__main__':
     clusters, model = cluster_signal_correlation(matrix, k=6)
 
     plot_signal_clusters(clusters)
+    plot_signal_correlation(matrix)
