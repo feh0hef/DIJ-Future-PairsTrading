@@ -1,10 +1,13 @@
 from tools.calculate_fuctions import deviation, covariance
 from sklearn.cluster import KMeans
+import warnings
 import pandas as pd
 import numpy as np
 import torch
 import json
 import os
+
+warnings.filterwarnings("ignore")
 
 data = pd.read_json(r'database\DIJSignals.json')
 min_observations = len(data['Date'].unique())
@@ -92,45 +95,12 @@ def cluster_signal_correlation(matrix=signal_correlation(), k=6):
 
     return clusters, model
 
-def cov_inter_clusters(x_list: list, y_list: list, sample: bool = False) -> torch.Tensor:
-    """
-    Calculate the cross-covariance matrix between two clusters of potentially different sizes.
-    Returns a PyTorch tensor matrix of shape (len(x_list), len(y_list)).
-    """
-    if not x_list or not y_list:
-        return torch.tensor(0.0)
-
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-
-    X = torch.tensor(x_list, dtype=torch.float32, device=device)
-    Y = torch.tensor(y_list, dtype=torch.float32, device=device)
-    
-    n_x = len(X)
-    n_y = len(Y)
-
-    avg_x = torch.mean(X)
-    avg_y = torch.mean(Y)
-
-    deviation_x = X - avg_x
-    deviation_y = Y - avg_y
-
-    matrix = torch.outer(deviation_x, deviation_y)
-
-    div = (n_x * n_y - 1) if sample else (n_x * n_y)
-
-    if div <= 0:
-        raise ValueError("Insufficient data points for covariance calculation.")
-
-    covariance_matrix = matrix / div
-
-    return torch.round(covariance_matrix, decimals=4)
-
 def run_inter_cluster_analysis(matrix: pd.DataFrame, clusters_df: pd.DataFrame, sample: bool = False) -> dict:
     """
     Orchestrates the cross-covariance loop between all distinct cluster combinations.
     Returns a dictionary mapped by (cluster_A, cluster_B) containing the resulting PyTorch Tensors.
     """
-    unique_clusters = [0,2,3,5] #sorted(clusters_df['Cluster'].unique())
+    unique_clusters = [0,2,4]#sorted(clusters_df['Cluster'].unique())
     print(unique_clusters)
     covariances_dict = {}
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -217,4 +187,3 @@ def save_covariances_to_json(matrix: pd.DataFrame, clusters_df: pd.DataFrame, co
         json.dump(negative_pairs_data, f, indent=4)
         
     print(f"[SUCCESS] Negative covariance pairs successfully exported to: {file_path}")
-

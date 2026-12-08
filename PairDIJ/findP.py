@@ -2,6 +2,12 @@ import pandas as pd
 import numpy as np
 import json
 from tools.calculate_fuctions import Spread_DIJ
+from matplotlib import pyplot as plt
+from statsmodels.tsa.stattools import adfuller
+from statsmodels.graphics.tsaplots import plot_acf
+import warnings
+
+warnings.filterwarnings("ignore")
 
 def historical_pairs():
 
@@ -59,11 +65,56 @@ def historical_pairs():
 
     return historical_spreads  
 
+def cov_stationary():
+
+    hist = historical_pairs()
+    spreads = pd.DataFrame(hist)
+
+    if "Date" in spreads.columns:
+        spreads = spreads.sort_values("Date")
+
+    serie_spread = spreads.dropna(subset=["spread_day0_bps"])
+
+    pairs = serie_spread["Pairs"].unique()
+    p_cov = {"Pairs": [], "P-Value": []}
+
+    for p in pairs:
+        df = serie_spread[serie_spread["Pairs"] == p]
+
+    
+        adftest = adfuller(df["spread_day0_bps"], autolag="AIC", regression="ct")
+
+        p_cov["Pairs"].append(p)
+        p_cov["P-Value"].append(adftest[1])
+
+    p_cov_result = pd.DataFrame(p_cov)
+    p_cov_result["P-Value"] = p_cov_result["P-Value"].round(4)
+    p_cov_result['Stationary'] = p_cov_result['P-Value'] < 0.05
+    p_cov_result = p_cov_result[p_cov_result['Stationary'] == True]
+
+    # Plota a ACF
+        #max_lags = min(20, len(serie_spread) -1 )
+    
+        #fig, ax = plt.subplots(figsize=(10, 4))
+        #plot_acf(serie_spread, lags=max_lags, ax=ax)
+    
+        #ax.set_title("Autocorrelation Function (ACF) - DI1F28 x DI1J30")
+        #ax.set_xlabel("Lags (Dias)")
+        #ax.set_ylabel("Autocorrelação")
+        #plt.grid(True, alpha=0.3)
+        #plt.show()
+
+    return p_cov_result
 
 def metrics_pairs():
 
     historical_spreads = historical_pairs()
     df = pd.DataFrame(historical_spreads)
+
+    cov = cov_stationary()
+    pairs_stationary = cov['Pairs'].unique()
+
+    df = df[~df['Pairs'].isin(pairs_stationary)]
 
     metrics = df.groupby('Pairs').agg(
         mean_spread_change_bps=('spread_change_bps', 'mean'),
